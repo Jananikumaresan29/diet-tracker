@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Diet Tracker</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: linear-gradient(160deg, #e0f7f5 0%, #f5f0d0 50%, #e6faf8 100%);
+  background-attachment: fixed;
+  color: #2a4a48;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: linear-gradient(135deg, #2db5a3, #3cc4b1, #48c9b0);
+  padding: 6px 8px 0;
+  color: white;
+  box-shadow: 0 3px 15px rgba(45,181,163,0.3);
+}
+.header-top {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 4px;
+}
+.date-info { font-size: 12px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+.veg-badge {
+  background: rgba(255,255,255,0.25);
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  display: none;
+  border: 1px solid rgba(255,255,255,0.4);
+}
+.veg-badge.show { display: inline-block; }
+.header-right {
+  display: flex; align-items: center; gap: 6px;
+}
+.streak { font-size: 10px; opacity: 0.9; }
+.score-display {
+  font-size: 13px; font-weight: 700;
+  background: rgba(255,255,255,0.2);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.nav-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 4px;
+  margin-bottom: 2px;
+}
+.nav-btn {
+  background: none; border: none; color: white;
+  font-size: 14px; cursor: pointer; padding: 2px 6px;
+  border-radius: 6px; opacity: 0.8;
+}
+.nav-btn:hover { opacity: 1; background: rgba(255,255,255,0.15); }
+.nav-week-label { font-size: 9px; opacity: 0.9; font-weight: 500; }
+
+.week-strip {
+  display: flex; gap: 3px;
+  padding: 4px 2px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.week-strip::-webkit-scrollbar { display: none; }
+.day-chip {
+  flex: 1;
+  min-width: 40px;
+  padding: 4px 2px;
+  text-align: center;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.15);
+  border: 1.5px solid rgba(255,255,255,0.2);
+}
+.day-chip:hover { background: rgba(255,255,255,0.25); }
+.day-chip.active {
+  background: white;
+  color: #1a8a7a;
+  border-color: white;
+  box-shadow: 0 3px 10px rgba(45,181,163,0.3);
+}
+.day-chip.has-data { border-color: rgba(255,255,255,0.5); }
+.day-chip .day-name { font-size: 8px; font-weight: 600; text-transform: uppercase; }
+.day-chip .day-num { font-size: 11px; font-weight: 700; }
+.day-chip .day-score { font-size: 7px; opacity: 0.7; margin-top: 1px; }
+.day-chip.active .day-name,
+.day-chip.active .day-num,
+.day-chip.active .day-score { color: #1a8a7a; }
+.day-chip.today { border-color: #fde68a; }
+
+/* Dashboard Stats */
+.dash-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px 4px 0;
+  margin-bottom: 4px;
+}
+.stat-card {
+  background: white;
+  border: 1px solid #d4ede9;
+  border-radius: 10px;
+  padding: 5px 4px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(45,181,163,0.08);
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #2db5a3, #48c9b0);
+}
+.stat-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: #1a8a7a;
+}
+.stat-val.warn { color: #d97706; }
+.stat-label {
+  font-size: 7px;
+  color: #7a9e9a;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  margin-top: 1px;
+}
+
+.week-progress {
+  margin: 0 4px 4px;
+  background: white;
+  border: 1px solid #d4ede9;
+  border-radius: 10px;
+  padding: 5px 8px;
+  display: flex; align-items: center; gap: 8px;
+  box-shadow: 0 2px 6px rgba(45,181,163,0.08);
+}
+.week-progress-label { font-size: 8px; color: #7a9e9a; font-weight: 600; white-space: nowrap; }
+.week-bar {
+  flex: 1; height: 6px;
+  background: #e8f5f3;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.week-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2db5a3, #48c9b0, #6dd5c5);
+  border-radius: 3px;
+  transition: width 0.4s;
+}
+.week-progress-pct { font-size: 9px; font-weight: 700; color: #1a8a7a; }
+
+/* 3-Column Layout */
+.three-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+  padding: 0 4px 44px;
+  align-content: start;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.section {
+  padding: 5px;
+  background: white;
+  border: 1px solid #d4ede9;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(45,181,163,0.06);
+  transition: box-shadow 0.2s;
+}
+.section:hover {
+  box-shadow: 0 2px 8px rgba(45,181,163,0.12);
+}
+.section-title {
+  font-size: 9px;
+  font-weight: 700;
+  color: #1a8a7a;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-row {
+  display: flex; flex-wrap: wrap; gap: 3px;
+}
+
+.pill {
+  padding: 4px 8px;
+  border: 1.5px solid #b8e4de;
+  border-radius: 14px;
+  background: #f0faf8;
+  font-size: 9px;
+  font-weight: 500;
+  color: #2a6b62;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+.pill:active { transform: scale(0.93); }
+.pill.active {
+  background: linear-gradient(135deg, #2db5a3, #48c9b0);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(45,181,163,0.35);
+}
+.pill.disabled {
+  opacity: 0.3;
+  pointer-events: none;
+  text-decoration: line-through;
+}
+.pill.veg-highlight {
+  border-color: #2db5a3;
+  background: #d9f5f0;
+}
+.pill.sugar-active {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(217,119,6,0.35);
+}
+
+.ghee-row {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px 6px;
+  background: #fef9e7;
+  border: 1.5px solid #f6e05e;
+  border-radius: 12px;
+  margin-top: 3px;
+  cursor: pointer;
+  font-size: 8px;
+  font-weight: 500;
+  color: #92700c;
+  transition: all 0.15s ease;
+}
+.ghee-row.checked {
+  background: #d9f5f0;
+  border-color: #2db5a3;
+  color: #1a8a7a;
+}
+.ghee-row .dot {
+  width: 14px; height: 14px;
+  border: 1.5px solid #f6e05e;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.ghee-row.checked .dot {
+  background: linear-gradient(135deg, #2db5a3, #48c9b0);
+  border-color: transparent;
+  color: white;
+}
+
+.warning {
+  font-size: 8px;
+  color: #d97706;
+  margin-top: 2px;
+  display: none;
+  animation: pulse 1.5s infinite;
+}
+.warning.show { display: block; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Others input */
+.others-input {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1.5px solid #b8e4de;
+  border-radius: 12px;
+  font-size: 10px;
+  background: #f0faf8;
+  color: #2a4a48;
+  outline: none;
+  transition: all 0.2s;
+  resize: none;
+  min-height: 28px;
+  max-height: 80px;
+  line-height: 1.3;
+}
+.others-input::placeholder { color: #8fbdb6; }
+.others-input:focus {
+  border-color: #2db5a3;
+  background: white;
+  box-shadow: 0 0 6px rgba(45,181,163,0.15);
+  min-height: 50px;
+}
+
+.footer {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: white;
+  padding: 6px;
+  text-align: center;
+  font-size: 9px;
+  color: #7a9e9a;
+  border-top: 1px solid #d4ede9;
+  font-style: italic;
+}
+
+/* Completion badge */
+.completion-ring {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  margin-top: 3px;
+}
+.ring-text {
+  font-size: 8px;
+  font-weight: 600;
+  color: #1a8a7a;
+}
+.ring-text.incomplete { color: #d97706; }
+
+/* Section complete indicator */
+.section.complete {
+  border-color: #2db5a3;
+  background: #f7fdfb;
+}
+.section.complete .section-title::after {
+  content: ' ✓';
+  color: #2db5a3;
+}
+
+/* Divider between breakfast options */
+.pill-divider {
+  width: 100%;
+  text-align: center;
+  font-size: 7px;
+  color: #8fbdb6;
+  margin: 2px 0;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <span class="date-info" id="dateInfo"></span>
+    <span class="veg-badge" id="vegBadge">🌱 Veg Day</span>
+    <div class="header-right">
+      <span class="streak" id="streakDisplay">🔥 0 days</span>
+      <span class="score-display" id="scoreDisplay">0/12</span>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="nav-btn" onclick="shiftWeek(-1)">◀</button>
+    <span class="nav-week-label" id="weekLabel"></span>
+    <button class="nav-btn" onclick="shiftWeek(1)">▶</button>
+  </div>
+  <div class="week-strip" id="weekStrip"></div>
+</div>
+
+<!-- Dashboard Stats -->
+<div class="dash-stats">
+  <div class="stat-card"><div class="stat-val" id="statToday">0</div><div class="stat-label">Today</div></div>
+  <div class="stat-card"><div class="stat-val" id="statWeekAvg">0</div><div class="stat-label">Week Avg</div></div>
+  <div class="stat-card"><div class="stat-val" id="statBest">0</div><div class="stat-label">Best</div></div>
+  <div class="stat-card"><div class="stat-val" id="statStreak">0</div><div class="stat-label">Streak</div></div>
+</div>
+<div class="week-progress">
+  <span class="week-progress-label">WEEK</span>
+  <div class="week-bar"><div class="week-bar-fill" id="weekBarFill"></div></div>
+  <span class="week-progress-pct" id="weekPct">0%</span>
+</div>
+
+<!-- Tracker Grid -->
+<div class="three-col">
+
+  <!-- COLUMN 1: Drinks & Snacks -->
+  <div class="col">
+    <div class="section" id="secMorning">
+      <div class="section-title">🌅 Morning Juice</div>
+      <div class="pill-row">
+        <button class="pill" data-group="morning" data-item="amla">Amla Juice</button>
+        <button class="pill" data-group="morning" data-item="fenugreek">Fenugreek Water</button>
+      </div>
+    </div>
+
+    <div class="section" id="secNoon">
+      <div class="section-title">🕛 Noon Drink</div>
+      <div class="pill-row">
+        <button class="pill" data-group="noon" data-item="buttermilk">Buttermilk</button>
+        <button class="pill" data-group="noon" data-item="chia">Chia Seeds Water</button>
+      </div>
+    </div>
+
+    <div class="section" id="secEvening">
+      <div class="section-title">🌆 Evening Drink</div>
+      <div class="pill-row">
+        <button class="pill" data-group="evening" data-item="curry_leaf">Curry Leaf Juice</button>
+        <button class="pill" data-group="evening" data-item="lemon">Lemon Water</button>
+      </div>
+    </div>
+
+    <div class="section" id="secSnacks">
+      <div class="section-title">🥜 Snacks</div>
+      <div class="pill-row">
+        <button class="pill" data-group="snacks" data-item="chana" data-multi="true">Chana</button>
+        <button class="pill" data-group="snacks" data-item="sprouts" data-multi="true">Sprouts</button>
+        <button class="pill" data-group="snacks" data-item="peanuts" data-multi="true">Peanuts</button>
+        <button class="pill" data-group="snacks" data-item="veggies" data-multi="true">Veggies</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COLUMN 2: Main Meals -->
+  <div class="col">
+    <div class="section" id="secBreakfast">
+      <div class="section-title">🍳 Breakfast</div>
+      <div class="pill-row">
+        <button class="pill" data-group="breakfast" data-item="eggs" data-multi="true">Boiled Eggs</button>
+        <button class="pill" data-group="breakfast" data-item="sundal" data-multi="true">Sundal</button>
+        <button class="pill" data-group="breakfast" data-item="almonds" data-multi="true">Soaked Almonds</button>
+      </div>
+      <div class="pill-divider">+ pick one</div>
+      <div class="pill-row">
+        <button class="pill" data-group="breakfast_main" data-item="paneer_paratha">Paneer Paratha</button>
+        <button class="pill" data-group="breakfast_main" data-item="oats_dosa">Oats Dosa</button>
+        <button class="pill" data-group="breakfast_main" data-item="ragi_dosa">Ragi Dosa</button>
+      </div>
+    </div>
+
+    <div class="section" id="secLunch">
+      <div class="section-title">🍛 Lunch</div>
+      <div class="pill-row">
+        <button class="pill" data-group="lunch" data-item="chicken" id="btnChicken">Chicken</button>
+        <button class="pill" data-group="lunch" data-item="fish" id="btnFish">Fish</button>
+        <button class="pill" data-group="lunch" data-item="paneer" id="btnPaneer">Paneer</button>
+        <button class="pill" data-group="lunch" data-item="soya" id="btnSoya">Soya</button>
+      </div>
+      <div class="ghee-row" id="lunchGhee" onclick="toggleGhee('lunch')">
+        <div class="dot" id="lunchGheeCheck"></div>
+        <span>1 tsp Ghee (K)</span>
+      </div>
+      <div class="warning" id="lunchWarning">⚠️ Add ghee!</div>
+    </div>
+
+    <div class="section" id="secDinner">
+      <div class="section-title">🌙 Dinner</div>
+      <div class="pill-row">
+        <button class="pill" data-group="dinner" data-item="dosa">Millet Dosa</button>
+        <button class="pill" data-group="dinner" data-item="other">Other</button>
+      </div>
+      <div class="ghee-row" id="dinnerGhee" onclick="toggleGhee('dinner')">
+        <div class="dot" id="dinnerGheeCheck"></div>
+        <span>1 tsp Ghee (K)</span>
+      </div>
+      <div class="warning" id="dinnerWarning">⚠️ Add ghee!</div>
+    </div>
+  </div>
+
+  <!-- COLUMN 3: Habits & Health -->
+  <div class="col">
+    <div class="section" id="secSugar">
+      <div class="section-title">🚫 Sugar Cut</div>
+      <div class="pill-row">
+        <button class="pill" data-group="sugar" data-item="no_sugar" data-multi="true" data-style="sugar">No Sugar</button>
+        <button class="pill" data-group="sugar" data-item="no_sweets" data-multi="true" data-style="sugar">No Sweets</button>
+        <button class="pill" data-group="sugar" data-item="no_junk" data-multi="true" data-style="sugar">No Junk</button>
+        <button class="pill" data-group="sugar" data-item="no_choco" data-multi="true" data-style="sugar">No Choco</button>
+        <button class="pill" data-group="sugar" data-item="no_honey" data-multi="true" data-style="sugar">No Honey</button>
+      </div>
+    </div>
+
+    <div class="section" id="secWater">
+      <div class="section-title">💧 Water</div>
+      <div class="pill-row">
+        <button class="pill" data-group="health" data-item="water" data-multi="true">2–3 Litres</button>
+      </div>
+    </div>
+
+    <div class="section" id="secProbiotic">
+      <div class="section-title">🦠 Probiotic</div>
+      <div class="pill-row">
+        <button class="pill" data-group="probiotic" data-item="curd" data-multi="true">Curd</button>
+        <button class="pill" data-group="probiotic" data-item="yakult" data-multi="true">Yakult</button>
+        <button class="pill" data-group="probiotic" data-item="buttermilk_p" data-multi="true">Buttermilk</button>
+        <button class="pill" data-group="probiotic" data-item="idli" data-multi="true">Idli/Dosa</button>
+        <button class="pill" data-group="probiotic" data-item="pickle" data-multi="true">Pickle</button>
+        <button class="pill" data-group="probiotic" data-item="kanji" data-multi="true">Kanji</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">➕ Others</div>
+      <textarea class="others-input" id="othersInput" placeholder="Anything else you had today..." maxlength="300"></textarea>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer" id="footer">Consistency > Perfection</div>
+
+<script>
+const motivations = [
+  "Consistency > Perfection ✨",
+  "Small wins daily 🌿",
+  "Progress, not perfection",
+  "You're building habits 🌊",
+  "One meal at a time",
+  "Trust the process 💫",
+  "Your body thanks you 🙏",
+  "Discipline = Freedom"
+];
+
+const dayNamesShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dayNamesFull = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+let state = {};
+let selectedDate = new Date();
+let weekOffset = 0;
+
+function getDateKey(d) {
+  return d.toISOString().split('T')[0];
+}
+
+function isVegDayCheck(d) {
+  const dow = d.getDay();
+  return dow === 4 || dow === 6;
+}
+
+function getWeekDates(offset) {
+  const now = new Date();
+  const startOfWeek = new Date(now);
+  startOfWeek.setDate(now.getDate() - now.getDay() + (offset * 7));
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(startOfWeek);
+    d.setDate(startOfWeek.getDate() + i);
+    days.push(d);
+  }
+  return days;
+}
+
+function init() {
+  selectedDate = new Date();
+  selectedDate.setHours(0,0,0,0);
+  renderWeekStrip();
+  loadDay(selectedDate);
+  updateDashboard();
+  rotateMotivation();
+}
+
+function renderWeekStrip() {
+  const strip = document.getElementById('weekStrip');
+  const days = getWeekDates(weekOffset);
+  const todayKey = getDateKey(new Date());
+
+  const startDate = days[0];
+  const endDate = days[6];
+  document.getElementById('weekLabel').textContent =
+    `${startDate.getDate()} ${monthNames[startDate.getMonth()]} – ${endDate.getDate()} ${monthNames[endDate.getMonth()]}`;
+
+  strip.innerHTML = '';
+  days.forEach(d => {
+    const key = getDateKey(d);
+    const saved = localStorage.getItem(`diet_${key}`);
+    const score = saved ? calcScore(JSON.parse(saved)) : 0;
+    const isToday = key === todayKey;
+    const isSelected = key === getDateKey(selectedDate);
+
+    const chip = document.createElement('div');
+    chip.className = 'day-chip' +
+      (isSelected ? ' active' : '') +
+      (isToday ? ' today' : '') +
+      (saved ? ' has-data' : '');
+    chip.innerHTML = `
+      <div class="day-name">${dayNamesShort[d.getDay()]}</div>
+      <div class="day-num">${d.getDate()}</div>
+      <div class="day-score">${score > 0 ? score + '/12' : '·'}</div>
+    `;
+    chip.onclick = () => {
+      selectedDate = new Date(d);
+      renderWeekStrip();
+      loadDay(selectedDate);
+      updateDashboard();
+    };
+    strip.appendChild(chip);
+  });
+}
+
+function shiftWeek(dir) {
+  weekOffset += dir;
+  renderWeekStrip();
+  updateDashboard();
+}
+
+function loadDay(date) {
+  const dateKey = getDateKey(date);
+  const isVeg = isVegDayCheck(date);
+
+  document.getElementById('dateInfo').textContent =
+    `${date.getDate()}/${date.getMonth()+1} • ${dayNamesFull[date.getDay()]}`;
+
+  const vegBadge = document.getElementById('vegBadge');
+  if (isVeg) {
+    vegBadge.classList.add('show');
+  } else {
+    vegBadge.classList.remove('show');
+  }
+
+  document.querySelectorAll('.pill').forEach(p => {
+    p.classList.remove('active', 'sugar-active', 'disabled', 'veg-highlight');
+  });
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('complete'));
+  document.getElementById('lunchGhee').classList.remove('checked');
+  document.getElementById('lunchGheeCheck').textContent = '';
+  document.getElementById('dinnerGhee').classList.remove('checked');
+  document.getElementById('dinnerGheeCheck').textContent = '';
+  document.getElementById('lunchWarning').classList.remove('show');
+  document.getElementById('dinnerWarning').classList.remove('show');
+
+  if (isVeg) {
+    document.getElementById('btnChicken').classList.add('disabled');
+    document.getElementById('btnFish').classList.add('disabled');
+    document.getElementById('btnPaneer').classList.add('veg-highlight');
+    document.getElementById('btnSoya').classList.add('veg-highlight');
+  }
+
+  const saved = localStorage.getItem(`diet_${dateKey}`);
+  if (saved) {
+    state = JSON.parse(saved);
+  } else {
+    state = {
+      morning: null, breakfast: [], breakfast_main: null, lunch: null,
+      noon: null, evening: null, dinner: null,
+      snacks: [], sugar: [], health: [], probiotic: [],
+      lunchGhee: false, dinnerGhee: false,
+      others: ''
+    };
+  }
+  document.getElementById('othersInput').value = state.others || '';
+  updateUI();
+}
+
+function saveState() {
+  const dateKey = getDateKey(selectedDate);
+  state.others = document.getElementById('othersInput').value;
+  localStorage.setItem(`diet_${dateKey}`, JSON.stringify(state));
+  updateScore();
+  updateSectionStates();
+  renderWeekStrip();
+  updateDashboard();
+}
+
+function attachListeners() {
+  document.querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => handleBtn(btn));
+  });
+  document.getElementById('othersInput').addEventListener('input', saveState);
+}
+
+function handleBtn(btn) {
+  const group = btn.dataset.group;
+  const item = btn.dataset.item;
+  const isMulti = btn.dataset.multi === 'true';
+  const isSugar = btn.dataset.style === 'sugar';
+
+  if (btn.classList.contains('disabled')) return;
+
+  if (isMulti) {
+    if (!Array.isArray(state[group])) state[group] = [];
+    const idx = state[group].indexOf(item);
+    if (idx > -1) {
+      state[group].splice(idx, 1);
+      btn.classList.remove('active');
+      btn.classList.remove('sugar-active');
+    } else {
+      state[group].push(item);
+      if (isSugar) {
+        btn.classList.add('sugar-active');
+      } else {
+        btn.classList.add('active');
+      }
+    }
+  } else {
+    const groupBtns = document.querySelectorAll(`[data-group="${group}"]`);
+    if (state[group] === item) {
+      state[group] = null;
+      btn.classList.remove('active');
+    } else {
+      groupBtns.forEach(b => b.classList.remove('active'));
+      state[group] = item;
+      btn.classList.add('active');
+    }
+  }
+
+  saveState();
+  checkWarnings();
+}
+
+function toggleGhee(meal) {
+  const key = `${meal}Ghee`;
+  state[key] = !state[key];
+  const el = document.getElementById(`${meal}Ghee`);
+  const check = document.getElementById(`${meal}GheeCheck`);
+  if (state[key]) {
+    el.classList.add('checked');
+    check.textContent = '✓';
+  } else {
+    el.classList.remove('checked');
+    check.textContent = '';
+  }
+  saveState();
+  checkWarnings();
+}
+
+function checkWarnings() {
+  const lunchW = document.getElementById('lunchWarning');
+  const dinnerW = document.getElementById('dinnerWarning');
+
+  if (state.lunch && !state.lunchGhee) {
+    lunchW.classList.add('show');
+  } else {
+    lunchW.classList.remove('show');
+  }
+
+  if (state.dinner && !state.dinnerGhee) {
+    dinnerW.classList.add('show');
+  } else {
+    dinnerW.classList.remove('show');
+  }
+}
+
+function updateSectionStates() {
+  // Mark sections complete
+  const toggle = (id, condition) => {
+    const el = document.getElementById(id);
+    if (el) { condition ? el.classList.add('complete') : el.classList.remove('complete'); }
+  };
+
+  toggle('secMorning', state.morning);
+  toggle('secBreakfast', (state.breakfast && state.breakfast.length > 0) || state.breakfast_main);
+  toggle('secLunch', state.lunch && state.lunchGhee);
+  toggle('secNoon', state.noon);
+  toggle('secEvening', state.evening);
+  toggle('secDinner', state.dinner && state.dinnerGhee);
+  toggle('secSnacks', state.snacks && state.snacks.length > 0);
+  toggle('secSugar', state.sugar && state.sugar.length === 5);
+  toggle('secWater', state.health && state.health.includes('water'));
+  toggle('secProbiotic', state.probiotic && state.probiotic.length > 0);
+}
+
+function calcScore(s) {
+  let score = 0;
+  if (s.morning) score++;
+  if ((s.breakfast && s.breakfast.length > 0) || s.breakfast_main) score++;
+  if (s.lunch && s.lunchGhee) score++;
+  if (s.noon || s.evening) score++;
+  if (s.dinner && s.dinnerGhee) score++;
+  if (s.sugar) score += Math.min(s.sugar.length, 5);
+  if (s.health && s.health.includes('water')) score++;
+  if (s.probiotic && s.probiotic.length > 0) score++;
+  return Math.min(score, 12);
+}
+
+function updateScore() {
+  const score = calcScore(state);
+  document.getElementById('scoreDisplay').textContent = `${score}/12`;
+  document.getElementById('statToday').textContent = score;
+}
+
+function updateDashboard() {
+  const days = getWeekDates(weekOffset);
+  let total = 0, count = 0, best = 0;
+
+  days.forEach(d => {
+    const saved = localStorage.getItem(`diet_${getDateKey(d)}`);
+    if (saved) {
+      const s = calcScore(JSON.parse(saved));
+      total += s;
+      count++;
+      if (s > best) best = s;
+    }
+  });
+
+  const avg = count > 0 ? (total / count).toFixed(1) : 0;
+  const pct = Math.round((total / (7 * 12)) * 100);
+
+  document.getElementById('statToday').textContent = calcScore(state);
+  document.getElementById('statWeekAvg').textContent = avg;
+  document.getElementById('statBest').textContent = best;
+
+  let streak = 0;
+  const checkDate = new Date();
+  checkDate.setHours(0,0,0,0);
+  for (let i = 0; i <= 365; i++) {
+    const key = getDateKey(checkDate);
+    const dayData = localStorage.getItem(`diet_${key}`);
+    if (dayData) {
+      if (calcScore(JSON.parse(dayData)) >= 8) {
+        streak++;
+      } else {
+        break;
+      }
+    } else {
+      if (i === 0) { checkDate.setDate(checkDate.getDate() - 1); continue; }
+      break;
+    }
+    checkDate.setDate(checkDate.getDate() - 1);
+  }
+
+  document.getElementById('statStreak').textContent = streak;
+  document.getElementById('streakDisplay').textContent = `🔥 ${streak} days`;
+  document.getElementById('weekBarFill').style.width = `${pct}%`;
+  document.getElementById('weekPct').textContent = `${pct}%`;
+
+  const avgEl = document.getElementById('statWeekAvg');
+  avgEl.className = 'stat-val' + (parseFloat(avg) < 6 ? ' warn' : '');
+}
+
+function updateUI() {
+  document.querySelectorAll('.pill').forEach(btn => {
+    const group = btn.dataset.group;
+    const item = btn.dataset.item;
+    const isMulti = btn.dataset.multi === 'true';
+    const isSugar = btn.dataset.style === 'sugar';
+
+    if (btn.classList.contains('disabled') || btn.classList.contains('veg-highlight')) return;
+
+    if (isMulti) {
+      if (Array.isArray(state[group]) && state[group].includes(item)) {
+        if (isSugar) {
+          btn.classList.add('sugar-active');
+        } else {
+          btn.classList.add('active');
+        }
+      }
+    } else {
+      if (state[group] === item) {
+        btn.classList.add('active');
+      }
+    }
+  });
+
+  if (state.lunchGhee) {
+    document.getElementById('lunchGhee').classList.add('checked');
+    document.getElementById('lunchGheeCheck').textContent = '✓';
+  }
+  if (state.dinnerGhee) {
+    document.getElementById('dinnerGhee').classList.add('checked');
+    document.getElementById('dinnerGheeCheck').textContent = '✓';
+  }
+
+  checkWarnings();
+  updateScore();
+  updateSectionStates();
+}
+
+function rotateMotivation() {
+  const footer = document.getElementById('footer');
+  let idx = Math.floor(Math.random() * motivations.length);
+  footer.textContent = motivations[idx];
+  setInterval(() => {
+    idx = (idx + 1) % motivations.length;
+    footer.textContent = motivations[idx];
+  }, 8000);
+}
+
+attachListeners();
+init();
+</script>
+</body>
+</html>
